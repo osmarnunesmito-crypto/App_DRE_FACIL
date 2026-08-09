@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRE-Fácil</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --azul-anil:#0d1b4c; --azul-anil2:#1a2f7a; --dourado:#d4af37;
+    --branco:#fff; --vermelho:#dc2626; --azul-entrada:#2563eb; --cinza-bg:#f4f6fb;
+  }
+  *{box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif;}
+  body{margin:0;background:var(--cinza-bg);color:#222;}
+  header{
+    background:linear-gradient(135deg,var(--azul-anil) 0%,var(--azul-anil2) 60%,#2a3f8f 100%);
+    color:var(--branco);padding:22px 30px;display:flex;justify-content:space-between;align-items:center;
+    box-shadow:0 4px 12px rgba(0,0,0,.25);
+  }
+  header h1{margin:0;font-size:26px;letter-spacing:1px;}
+  header h1 span{color:var(--dourado);}
+  header .subtitle{font-size:13px;color:#c9d3f0;margin-top:2px;}
+  .container{max-width:1150px;margin:20px auto;padding:0 16px;}
+  .card{background:var(--branco);border-radius:14px;padding:22px;margin-bottom:20px;
+    box-shadow:0 2px 10px rgba(13,27,76,.08);border:1px solid #e5e9f5;}
+  .card h2{margin-top:0;color:var(--azul-anil);border-bottom:2px solid var(--dourado);
+    padding-bottom:8px;font-size:18px;display:flex;justify-content:space-between;align-items:center;}
+  form.lancamento{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;align-items:end;}
+  form.lancamento label{font-size:12px;font-weight:600;color:var(--azul-anil2);display:block;margin-bottom:4px;}
+  form.lancamento input, form.lancamento select{
+    width:100%;padding:9px 10px;border:1px solid #c9d3e8;border-radius:8px;font-size:14px;background:#fafbff;}
+  .btns-form{grid-column:span 6;display:flex;gap:10px;}
+  form.lancamento button, .btn-acao{
+    border:none;padding:12px 18px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:700;
+    letter-spacing:.4px;transition:transform .15s;
+  }
+  .btn-salvar{background:linear-gradient(135deg,var(--azul-anil),var(--azul-anil2));color:var(--dourado);flex:2;}
+  .btn-novo{background:#fff;color:var(--azul-anil);border:2px solid var(--azul-anil)!important;flex:1;}
+  form.lancamento button:hover,.btn-acao:hover{transform:translateY(-2px);}
+  .tipo-toggle{display:flex;gap:8px;}
+  .tipo-toggle label{flex:1;text-align:center;padding:8px;border-radius:8px;cursor:pointer;
+    border:2px solid #ddd;font-size:13px;font-weight:600;background:#fafbff;}
+  .tipo-toggle label.receita{color:var(--azul-entrada);border-color:var(--azul-entrada);}
+  .tipo-toggle label.despesa{color:var(--vermelho);border-color:var(--vermelho);}
+  .ativo-receita{background:var(--azul-entrada)!important;color:#fff!important;}
+  .ativo-despesa{background:var(--vermelho)!important;color:#fff!important;}
+  .filtros{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+  .filtros select{padding:8px 12px;border-radius:8px;border:1px solid #c9d3e8;font-size:14px;}
+  .export-btns{display:flex;gap:10px;}
+  .btn-csv{background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;}
+  .btn-xls{background:linear-gradient(135deg,#0d9488,#0f766e);color:#fff;}
+  .dashboard{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  .kpi{border-radius:12px;padding:18px;color:#fff;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.12);}
+  .kpi.receita{background:linear-gradient(135deg,var(--azul-entrada),#1e40af);}
+  .kpi.despesa{background:linear-gradient(135deg,var(--vermelho),#991b1b);}
+  .kpi.resultado{background:linear-gradient(135deg,var(--azul-anil),var(--dourado) 130%);}
+  .kpi h3{margin:0 0 6px;font-size:13px;opacity:.9;font-weight:500;}
+  .kpi p{margin:0;font-size:24px;font-weight:800;}
+  table{width:100%;border-collapse:collapse;margin-top:10px;}
+  th,td{padding:10px;text-align:left;border-bottom:1px solid #eef1fa;font-size:13px;}
+  th{color:var(--azul-anil);background:#eef1fa;font-size:11px;text-transform:uppercase;}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:20px;
+    font-size:12px;font-weight:700;color:#fff;}
+  .badge.receita{background:var(--azul-entrada);}
+  .badge.despesa{background:var(--vermelho);}
+  .valor-receita{color:var(--azul-entrada);font-weight:700;}
+  .valor-despesa{color:var(--vermelho);font-weight:700;}
+  .btn-icon{background:none;border:none;cursor:pointer;font-size:15px;margin-right:4px;}
+  .vazio{text-align:center;color:#888;padding:20px;}
+  .chart-container{position:relative;height:280px;}
+
+  .dre-cascata{display:flex;flex-direction:column;gap:6px;}
+  .linha-dre{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 16px;border-radius:8px;font-size:14px;font-weight:600;
+    background:#f4f6fb;border-left:6px solid var(--azul-anil);
+  }
+  .linha-dre.subtotal{
+    background:linear-gradient(135deg,var(--azul-anil),var(--azul-anil2));
+    color:#fff;border-left:6px solid var(--dourado);font-weight:800;
+  }
+  .linha-dre.final{
+    background:linear-gradient(135deg,var(--azul-anil),var(--dourado) 140%);
+    color:#fff;font-size:16px;border-left:6px solid #fff;
+  }
+  .linha-dre .op{color:var(--vermelho);margin-right:6px;}
+  .linha-dre .op.pos{color:var(--azul-entrada);}
+  .linha-dre.subtotal .op, .linha-dre.final .op{color:var(--dourado);}
+
+  .edu-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+  .edu-grid details{background:#f8f9fd;border:1px solid #e5e9f5;border-radius:10px;padding:12px 16px;}
+  .edu-grid summary{font-weight:700;color:var(--azul-anil);cursor:pointer;font-size:14px;}
+  .edu-grid p, .edu-grid ul{font-size:13px;color:#444;margin:8px 0 0;}
+
+  @media(max-width:800px){
+    form.lancamento{grid-template-columns:repeat(2,1fr);}
+    .btns-form{grid-column:span 2;}
+    .dashboard{grid-template-columns:1fr;}
+    .edu-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>DRE-<span>Fácil</span></h1>
+    <div class="subtitle">Demonstração do Resultado do Exercício — simples e rápido</div>
+  </div>
+  <div style="font-size:28px;">📊</div>
+</header>
+
+<div class="container">
+
+  <!-- FORMULÁRIO -->
+  <div class="card">
+    <h2><span id="tituloForm">➕ Novo Lançamento</span></h2>
+    <form class="lancamento" id="formLancamento">
+      <input type="hidden" id="idEditando">
+      <div><label>Data</label><input type="date" id="data" required></div>
+      <div><label>Descrição</label><input type="text" id="descricao" placeholder="Ex: Venda de pneus" required></div>
+      <div>
+        <label>Categoria (Linha da DRE)</label>
+        <select id="categoria" required>
+          <option value="">Selecione...</option>
+          <option value="Receita de Vendas">Receita de Vendas</option>
+          <option value="Deduções e Impostos sobre Venda">Deduções e Impostos sobre Venda</option>
+          <option value="Custo Variável (CPV/CMV)">Custo Variável (CPV/CMV)</option>
+          <option value="Despesa Variável">Despesa Variável</option>
+          <option value="Gastos com Pessoal">Gastos com Pessoal</option>
+          <option value="Despesa Operacional">Despesa Operacional</option>
+          <option value="Depreciação/Amortização">Depreciação/Amortização</option>
+          <option value="Outras Receitas/Despesas">Outras Receitas/Despesas</option>
+          <option value="IRPJ e CSLL">IRPJ e CSLL</option>
+        </select>
+      </div>
+      <div><label>Contato (Cliente/Fornecedor)</label>
+        <input type="text" id="contato" placeholder="Ex: Bridgestone / João Silva">
+      </div>
+      <div>
+        <label>Tipo</label>
+        <div class="tipo-toggle" id="tipoToggle">
+          <label class="receita" id="lblReceita" onclick="selecionarTipo('receita')"><span>🔵 Receita</span></label>
+          <label class="despesa" id="lblDespesa" onclick="selecionarTipo('despesa')"><span>🔴 Despesa</span></label>
+        </div>
+        <input type="hidden" id="tipo" required>
+      </div>
+      <div><label>Valor (R$)</label><input type="number" id="valor" step="0.01" min="0" placeholder="0,00" required></div>
+      <div class="btns-form">
+        <button type="submit" class="btn-salvar" id="btnSalvar">SALVAR LANÇAMENTO</button>
+        <button type="button" class="btn-acao btn-novo" onclick="novoLancamento()">🆕 Novo</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- FILTRO + EXPORTAÇÃO -->
+  <div class="card">
+    <h2>🔎 Filtro e Exportação
+      <div class="export-btns">
+        <button class="btn-acao btn-csv" onclick="exportarCSV()">⬇️ CSV</button>
+        <button class="btn-acao btn-xls" onclick="exportarExcel()">⬇️ Excel</button>
+      </div>
+    </h2>
+    <div class="filtros">
+      <label style="font-weight:600;">Mês/Ano:</label>
+      <select id="filtroMes" onchange="renderizarTudo()">
+        <option value="todos">Todos os períodos</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="card">
+    <h2>📈 Dashboard DRE</h2>
+    <div class="dashboard">
+      <div class="kpi receita"><h3>RECEITA TOTAL (Entradas)</h3><p id="totalReceita">R$ 0,00</p></div>
+      <div class="kpi despesa"><h3>DESPESA TOTAL (Saídas)</h3><p id="totalDespesa">R$ 0,00</p></div>
+      <div class="kpi resultado"><h3>RESULTADO DO PERÍODO</h3><p id="resultado">R$ 0,00</p></div>
+    </div>
+  </div>
+
+  <!-- ESTRUTURA DRE (CASCATA) -->
+  <div class="card">
+    <h2>🧾 Estrutura da DRE</h2>
+    <div class="dre-cascata" id="dreCascata"></div>
+  </div>
+
+  <!-- CONTEÚDO EDUCATIVO -->
+  <div class="card">
+    <h2>📚 Entenda o DRE</h2>
+    <div class="edu-grid">
+      <details open>
+        <summary>💡 O que é DRE?</summary>
+        <p>A Demonstração do Resultado do Exercício (DRE) é um relatório contábil que apresenta, de forma estruturada,
+        as receitas, custos e despesas de um período, evidenciando se a empresa obteve <b>lucro</b> ou <b>prejuízo</b>.</p>
+      </details>
+      <details>
+        <summary>🎯 Objetivos da DRE</summary>
+        <ul>
+          <li>Apurar o resultado (lucro/prejuízo) do período</li>
+          <li>Apoiar decisões estratégicas e de precificação</li>
+          <li>Avaliar a eficiência operacional</li>
+          <li>Atender exigências fiscais e societárias</li>
+        </ul>
+      </details>
+      <details>
+        <summary>🏆 Importância na Gestão</summary>
+        <p>O DRE permite identificar <b>onde está o dinheiro sendo consumido</b>, comparar períodos, planejar metas de
+        vendas e custos, negociar com bancos/investidores e sustentar decisões de expansão, corte de custos ou
+        reprecificação — essencial para gestão de grandes contas e importação.</p>
+      </details>
+      <details>
+        <summary>📊 Análise Vertical x Horizontal</summary>
+        <p><b>Análise Vertical:</b> calcula o % de cada linha em relação à Receita de Vendas.</p>
+        <p><b>Análise Horizontal:</b> compara a variação de cada linha entre o mês atual e o mês anterior.</p>
+      </details>
+    </div>
+  </div>
+
+  <!-- ANÁLISE VERTICAL / HORIZONTAL -->
+  <div class="card">
+    <h2>📐 Análise Vertical e Horizontal</h2>
+    <table>
+      <thead>
+        <tr><th>Linha da DRE</th><th>Valor (Período Filtrado)</th><th>% Análise Vertical</th><th>Mês Anterior</th><th>Variação %</th></tr>
+      </thead>
+      <tbody id="tabelaAnalise"></tbody>
+    </table>
+  </div>
+
+  <!-- GRÁFICO -->
+  <div class="card">
+    <h2>📉 Evolução Mensal</h2>
+    <div class="chart-container"><canvas id="graficoEvolucao"></canvas></div>
+  </div>
+
+  <!-- LISTA -->
+  <div class="card">
+    <h2>📋 Lançamentos</h2>
+    <table>
+      <thead><tr>
+        <th>Data</th><th>Descrição</th><th>Categoria</th><th>Contato</th><th>Tipo</th><th>Valor</th><th>Ações</th>
+      </tr></thead>
+      <tbody id="tabelaLancamentos"></tbody>
+    </table>
+    <div id="vazioMsg" class="vazio" style="display:none;">Nenhum lançamento cadastrado.</div>
+  </div>
+
+</div>
+
+<script>
+  const STORAGE_KEY = "dreFacilLancamentos";
+  let lancamentos = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  let tipoSelecionado = "";
+  let grafico = null;
+
+  const MAPA_DRE = {
+    "Receita de Vendas": "receitaVendas",
+    "Deduções e Impostos sobre Venda": "deducoes",
+    "Custo Variável (CPV/CMV)": "custoVariavel",
+    "Despesa Variável": "despesaVariavel",
+    "Gastos com Pessoal": "gastosPessoal",
+    "Despesa Operacional": "despesaOperacional",
+    "Depreciação/Amortização": "depreciacao",
+    "Outras Receitas/Despesas": "outras",
+    "IRPJ e CSLL": "irpjCsll"
+  };
+
+  function selecionarTipo(tipo){
+    tipoSelecionado = tipo;
+    document.getElementById("tipo").value = tipo;
+    document.getElementById("lblReceita").classList.toggle("ativo-receita", tipo==="receita");
+    document.getElementById("lblDespesa").classList.toggle("ativo-despesa", tipo==="despesa");
+  }
+
+  function novoLancamento(){
+    document.getElementById("formLancamento").reset();
+    document.getElementById("idEditando").value = "";
+    document.getElementById("tituloForm").textContent = "➕ Novo Lançamento";
+    document.getElementById("btnSalvar").textContent = "SALVAR LANÇAMENTO";
+    tipoSelecionado = "";
+    document.getElementById("lblReceita").classList.remove("ativo-receita");
+    document.getElementById("lblDespesa").classList.remove("ativo-despesa");
+  }
+
+  document.getElementById("formLancamento").addEventListener("submit", function(e){
+    e.preventDefault();
+    if(!tipoSelecionado){ alert("Selecione o tipo: Receita ou Despesa."); return; }
+
+    const idEditando = document.getElementById("idEditando").value;
+    const dados = {
+      data: document.getElementById("data").value,
+      descricao: document.getElementById("descricao").value,
+      categoria: document.getElementById("categoria").value,
+      contato: document.getElementById("contato").value,
+      tipo: tipoSelecionado,
+      valor: parseFloat(document.getElementById("valor").value)
+    };
+
+    if(idEditando){
+      const idx = lancamentos.findIndex(l => l.id === parseInt(idEditando));
+      if(idx > -1) lancamentos[idx] = {...lancamentos[idx], ...dados};
+    } else {
+      lancamentos.push({ id: Date.now(), ...dados });
+    }
+
+    salvar();
+    novoLancamento();
+    renderizarTudo();
+  });
+
+  function editar(id){
+    const l = lancamentos.find(x => x.id === id);
+    if(!l) return;
+    document.getElementById("idEditando").value = l.id;
+    document.getElementById("data").value = l.data;
+    document.getElementById("descricao").value = l.descricao;
+    document.getElementById("categoria").value = l.categoria;
+    document.getElementById("contato").value = l.contato || "";
+    document.getElementById("valor").value = l.valor;
+    selecionarTipo(l.tipo);
+    document.getElementById("tituloForm").textContent = "✏️ Editando Lançamento";
+    document.getElementById("btnSalvar").textContent = "ATUALIZAR LANÇAMENTO";
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+
+  function salvar(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(lancamentos)); }
+
+  function excluir(id){
+    if(!confirm("Excluir este lançamento?")) return;
+    lancamentos = lancamentos.filter(l => l.id !== id);
+    salvar();
+    renderizarTudo();
+  }
+
+  function formatarMoeda(v){ return v.toLocaleString('pt-BR', {style:'currency', currency:'BRL'}); }
+  function chaveMes(data){ const [ano, mes] = data.split("-"); return `${ano}-${mes}`; }
+  function nomeMes(chave){
+    const [ano, mes] = chave.split("-");
+    const meses = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+    return `${meses[parseInt(mes)-1]}/${ano}`;
+  }
+
+  function atualizarFiltroMes(){
+    const select = document.getElementById("filtroMes");
+    const valorAtual = select.value;
+    const chaves = [...new Set(lancamentos.map(l => chaveMes(l.data)))].sort();
+    select.innerHTML = '<option value="todos">Todos os períodos</option>';
+    chaves.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c; opt.textContent = nomeMes(c);
+      select.appendChild(opt);
+    });
+    if(chaves.includes(valorAtual)) select.value = valorAtual;
+  }
+
+  function getListaFiltrada(){
+    const filtro = document.getElementById("filtroMes").value;
+    return filtro === "todos" ? lancamentos : lancamentos.filter(l => chaveMes(l.data) === filtro);
+  }
+
+  function calcularDRE(lista){
+    const soma = {};
+    Object.values(MAPA_DRE).forEach(k => soma[k] = 0);
+    lista.forEach(l => {
+      const chave = MAPA_DRE[l.categoria];
+      if(!chave) return;
+      const valor = (l.tipo === "despesa") ? -Math.abs(l.valor) : Math.abs(l.valor);
+      soma[chave] += valor;
+    });
+
+    const receitaVendas = soma.receitaVendas;
+    const receitaLiquida = receitaVendas + soma.deducoes;
+    const margemBruta = receitaLiquida + soma.custoVariavel;
+    const margemContribuicao = margemBruta + soma.despesaVariavel;
+    const ebitda = margemContribuicao + soma.gastosPessoal + soma.despesaOperacional;
+    const resultadoAntesIR = ebitda + soma.depreciacao + soma.outras;
+    const resultadoLiquido = resultadoAntesIR + soma.irpjCsll;
+
+    return {...soma, receitaVendas, receitaLiquida, margemBruta, margemContribuicao, ebitda, resultadoAntesIR, resultadoLiquido};
+  }
+
+  function renderizarCascataDRE(){
+    const lista = getListaFiltrada();
+    const d = calcularDRE(lista);
+    document.getElementById("dreCascata").innerHTML = `
+      <div class="linha-dre"><span><span class="op pos">(+)</span>Receita de Vendas</span><span>${formatarMoeda(d.receitaVendas)}</span></div>
+      <div class="linha-dre"><span><span class="op">(-)</span>Deduções e Impostos</span><span>${formatarMoeda(Math.abs(d.deducoes))}</span></div>
+      <div class="linha-dre subtotal"><span>(=) Receita Líquida</span><span>${formatarMoeda(d.receitaLiquida)}</span></div>
+      <div class="linha-dre"><span><span class="op">(-)</span>Custo Variável (CPV/CMV)</span><span>${formatarMoeda(Math.abs(d.custoVariavel))}</span></div>
+      <div class="linha-dre subtotal"><span>(=) Margem Bruta</span><span>${formatarMoeda(d.margemBruta)}</span></div>
+      <div class="linha-dre"><span><span class="op">(-)</span>Despesas Variáveis</span><span>${formatarMoeda(Math.abs(d.despesaVariavel))}</span></div>
+      <div class="linha-dre subtotal"><span>(=) Margem de Contribuição</span><span>${formatarMoeda(d.margemContribuicao)}</span></div>
+      <div class="linha-dre"><span><span class="op">(-)</span>Gastos com Pessoal</span><span>${formatarMoeda(Math.abs(d.gastosPessoal))}</span></div>
+      <div class="linha-dre"><span><span class="op">(-)</span>Despesas Operacionais</span><span>${formatarMoeda(Math.abs(d.despesaOperacional))}</span></div>
+      <div class="linha-dre subtotal"><span>(=) EBITDA</span><span>${formatarMoeda(d.ebitda)}</span></div>
+      <div class="linha-dre"><span><span class="op">(-)</span>Depreciação/Amortização/Exaustão</span><span>${formatarMoeda(Math.abs(d.depreciacao))}</span></div>
+      <div class="linha-dre"><span><span class="op">(-)</span>Outras Receitas e Despesas</span><span>${formatarMoeda(d.outras)}</span></div>
+      <div class="linha-dre subtotal"><span>(=) Resultado antes do IRPJ e CSLL</span><span>${formatarMoeda(d.resultadoAntesIR)}</span></div>
+      <div class="linha-dre"><span><span class="op">(-)</span>IRPJ e CSLL</span><span>${formatarMoeda(Math.abs(d.irpjCsll))}</span></div>
+      <div class="linha-dre final"><span>(=) RESULTADO LÍQUIDO</span><span>${formatarMoeda(d.resultadoLiquido)}</span></div>
+    `;
+  }
+
+  function getMesAnterior(chaveMesAtual){
+    const chaves = [...new Set(lancamentos.map(l => chaveMes(l.data)))].sort();
+    const idx = chaves.indexOf(chaveMesAtual);
+    return idx > 0 ? chaves[idx - 1] : null;
+  }
+
+  function renderizarAnalise(){
+    const filtro = document.getElementById("filtroMes").value;
+    const listaAtual = getListaFiltrada();
+    const dAtual = calcularDRE(listaAtual);
+
+    let dAnterior = null;
+    if(filtro !== "todos"){
+      const mesAnt = getMesAnterior(filtro);
+      if(mesAnt){
+        const listaAnt = lancamentos.filter(l => chaveMes(l.data) === mesAnt);
+        dAnterior = calcularDRE(listaAnt);
+      }
+    }
+
+    const linhas = [
+      {label:"Receita de Vendas", key:"receitaVendas"},
+      {label:"Receita Líquida", key:"receitaLiquida"},
+      {label:"Margem Bruta", key:"margemBruta"},
+      {label:"Margem de Contribuição", key:"margemContribuicao"},
+      {label:"EBITDA", key:"ebitda"},
+      {label:"Resultado Líquido", key:"resultadoLiquido"}
+    ];
+
+    const base = dAtual.receitaVendas || 1;
+    const tbody = document.getElementById("tabelaAnalise");
+    tbody.innerHTML = linhas.map(l => {
+      const valor = dAtual[l.key];
+      const perc = ((valor / base) * 100).toFixed(1) + "%";
+      const anterior = dAnterior ? dAnterior[l.key] : null;
+      const variacao = anterior !== null && anterior !== 0
+        ? (((valor - anterior) / Math.abs(anterior)) * 100).toFixed(1) + "%"
+        : "-";
+      const cor = variacao !== "-" && parseFloat(variacao) < 0 ? 'var(--vermelho)' : 'var(--azul-entrada)';
+      return `<tr>
+        <td>${l.label}</td>
+        <td>${formatarMoeda(valor)}</td>
+        <td>${perc}</td>
+        <td>${anterior !== null ? formatarMoeda(anterior) : "-"}</td>
+        <td style="color:${cor}">${variacao}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  function renderizarGrafico(){
+    const chaves = [...new Set(lancamentos.map(l => chaveMes(l.data)))].sort();
+    const receitas = chaves.map(c => lancamentos.filter(l=>chaveMes(l.data)===c && l.tipo==="receita").reduce((s,l)=>s+l.valor,0));
+    const despesas = chaves.map(c => lancamentos.filter(l=>chaveMes(l.data)===c && l.tipo==="despesa").reduce((s,l)=>s+l.valor,0));
+
+    const ctx = document.getElementById("graficoEvolucao").getContext("2d");
+    if(grafico) grafico.destroy();
+    grafico = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: chaves.map(nomeMes),
+        datasets: [
+          { label:'Receitas', data:receitas, borderColor:'#2563eb', backgroundColor:'rgba(37,99,235,.15)', tension:.3, fill:true },
+          { label:'Despesas', data:despesas, borderColor:'#dc2626', backgroundColor:'rgba(220,38,38,.15)', tension:.3, fill:true }
+        ]
+      },
+      options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'top'}} }
+    });
+  }
+
+  function renderizarTudo(){
+    atualizarFiltroMes();
+    const lista = getListaFiltrada();
+
+    const totalReceita = lista.filter(l=>l.tipo==="receita").reduce((s,l)=>s+l.valor,0);
+    const totalDespesa = lista.filter(l=>l.tipo==="despesa").reduce((s,l)=>s+l.valor,0);
+    const resultado = totalReceita - totalDespesa;
+
+    document.getElementById("totalReceita").textContent = formatarMoeda(totalReceita);
+    document.getElementById("totalDespesa").textContent = formatarMoeda(totalDespesa);
+    document.getElementById("resultado").textContent = formatarMoeda(resultado);
+
+    const tbody = document.getElementById("tabelaLancamentos");
+    tbody.innerHTML = "";
+    const ordenado = [...lista].sort((a,b)=> new Date(b.data)-new Date(a.data));
+    document.getElementById("vazioMsg").style.display = ordenado.length ? "none":"block";
+
+    ordenado.forEach(l => {
+      const tr = document.createElement("tr");
+      const icone = l.tipo === "receita" ? "🔵▲" : "🔴▼";
+      const [ano,mes,dia] = l.data.split("-");
+      tr.innerHTML = `
+        <td>${dia}/${mes}/${ano}</td>
+        <td>${l.descricao}</td>
+        <td>${l.categoria}</td>
+        <td>${l.contato || "-"}</td>
+        <td><span class="badge ${l.tipo}">${icone} ${l.tipo === "receita" ? "Receita" : "Despesa"}</span></td>
+        <td class="valor-${l.tipo}">${l.tipo==="despesa" ? "- " : "+ "}${formatarMoeda(l.valor)}</td>
+        <td>
+          <button class="btn-icon" title="Editar" onclick="editar(${l.id})">✏️</button>
+          <button class="btn-icon" title="Excluir" onclick="excluir(${l.id})">🗑️</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    renderizarGrafico();
+    renderizarCascataDRE();
+    renderizarAnalise();
+  }
+
+  function exportarCSV(){
+    const lista = getListaFiltrada();
+    if(!lista.length){ alert("Sem dados para exportar."); return; }
+    let csv = "Data;Descrição;Categoria;Contato;Tipo;Valor\n";
+    lista.forEach(l => {
+      csv += `${l.data};${l.descricao};${l.categoria};${l.contato||""};${l.tipo};${l.valor.toFixed(2).replace('.',',')}\n`;
+    });
+    const blob = new Blob(["\uFEFF"+csv], {type:"text/csv;charset=utf-8;"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "DRE-Facil_" + new Date().toISOString().slice(0,10) + ".csv";
+    link.click();
+  }
+
+  function exportarExcel(){
+    const lista = getListaFiltrada();
+    if(!lista.length){ alert("Sem dados para exportar."); return; }
+    const dados = lista.map(l => ({
+      Data: l.data, Descrição: l.descricao, Categoria: l.categoria,
+      Contato: l.contato || "", Tipo: l.tipo === "receita" ? "Receita" : "Despesa",
+      Valor: l.valor
+    }));
+    const ws = XLSX.utils.json_to_sheet(dados);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "DRE");
+    XLSX.writeFile(wb, "DRE-Facil_" + new Date().toISOString().slice(0,10) + ".xlsx");
+  }
+
+  renderizarTudo();
+</script>
+</body>
+</html>
